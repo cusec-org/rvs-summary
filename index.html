@@ -2111,7 +2111,10 @@ function seismoFrame() {
       SEISMO.seq.set(cv, st);
       for (let i = 0; i < NS; i++) stepOnce();
     }
-    if (!still && (st.f = (st.f || 0) + 1) % 3 === 0) stepOnce();     // one step every 3rd frame: slow and steady, like real paper
+    if (!still) {                                                       // 20 steps a second whatever the screen's refresh rate: slow and steady, like real paper
+      const now = performance.now(); st.acc = Math.min(500, (st.acc || 0) + (now - (st.last || now))); st.last = now;
+      while (st.acc >= 50) { stepOnce(); st.acc -= 50; }
+    }
     const g = cv.getContext('2d'); g.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); g.clearRect(0, 0, 150, 150);
     g.save(); g.beginPath(); g.arc(75, 75, 74, 0, Math.PI * 2); g.clip();
     g.fillStyle = '#fdfcf8'; g.fillRect(0, 0, 150, 150);                                       // the paper
