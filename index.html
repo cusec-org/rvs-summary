@@ -816,7 +816,7 @@
   .sp-ok { min-width: 110px; }
   @keyframes spBar { from { width: 100%; } to { width: 0; } }
   .seismo { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
-  .seismo-cv { width: 120px; height: 120px; display: block; border-radius: 50%; box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 0 26px 10px rgba(242,201,76,.55), 0 4px 14px rgba(11,46,107,.25); }
+  .seismo-cv { width: 150px; height: 150px; display: block; border-radius: 50%; box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 0 26px 10px rgba(242,201,76,.55), 0 4px 14px rgba(11,46,107,.25); }
   .seismo-t { font: 700 14px 'DM Sans', sans-serif; color: #13233d; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: #fff; padding: 6px 14px; border-radius: 999px; box-shadow: 0 2px 10px rgba(11,46,107,.18); margin-top: 6px; }
   .seismo-s { background: #fff; padding: 6px 12px; border-radius: 8px; max-width: 260px; box-shadow: 0 2px 10px rgba(11,46,107,.14); }
   .seismo-s { font-size: 12.5px; color: var(--text2); }
@@ -2050,29 +2050,24 @@ function seismoHTML(title, sub) {
 }
 function seismoStart() { if (!SEISMO.raf) SEISMO.raf = requestAnimationFrame(seismoFrame); }
 function seismoFrame() {
-  // Drum (helicorder) seismograph: paper wraps a turning drum and the record reads like lines in a
-  // book. Every line scrolls with the drum; the pen writes the middle line. Lines alternate
-  // black / red / blue / green, the ground is never quite still, and a quake's big swings spill
-  // over the neighbouring lines (drawn red where they'd go off-scale).
+  // Side view of a real seismograph. A heavy mass hangs from a spring on a frame bolted to the
+  // ground. When the ground shakes the frame shakes with it, but the mass (inertia) hangs nearly
+  // still, so the spring stretches and squeezes. A pen on the mass writes that relative motion on
+  // paper that rolls steadily past - a quake is a line that goes from calm to violent and back.
   const cvs = [...document.querySelectorAll('canvas.seismo-cv')].filter(c => c.isConnected && c.offsetParent !== null);
   if (!document.querySelector('canvas.seismo-cv')) { SEISMO.raf = 0; return; }
   const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const R = Math.random, rnd = (a, b) => a + R() * (b - a), COLORS = ['#1b1b1b', '#c0262d', '#1f4fbf', '#1e7b3a'];
+  const R = Math.random, rnd = (a, b) => a + R() * (b - a);
+  const PW = 58, NS = 130;                                              // paper width (px) and samples kept on it
   cvs.forEach(cv => {
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-    const GAP = 14, ROWS = Math.ceil(h / GAP) + 1, ACT = Math.floor(ROWS / 2);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const k = w / 150;                                                  // scene is drawn on a 150 x 150 grid
     let st = SEISMO.seq.get(cv);
-    const quiet = row => { row.n = row.n * 0.35 + (R() - 0.5) * 1.5; return row.n + (R() < 0.004 ? (R() - 0.5) * 6 : 0); };   // background: fine jitter, rare tiny blips
-    // The line being written replays the 17 Jan 1994 Northridge (Mw 6.7) record, as seen close to the
-    // fault: a short P-to-S gap, then the main shock - a huge one-sided velocity pulse with violent
-    // high-frequency shaking riding on it, driving the pen off-scale for several seconds - then
-    // long-period basin surface waves, a peppering of aftershocks, and the strong (M6) aftershock
-    // that came about a minute later. Time is sped up (~120 samples a second) so it plays out
-    // while the pop-up is open, then the sequence starts over.
+    const quiet = row => { row.n = row.n * 0.35 + (R() - 0.5) * 1.5; return row.n + (R() < 0.004 ? (R() - 0.5) * 6 : 0); };
     const live = () => {
       st.t++;
-      let v = quiet(st.rows[ACT]);
+      let v = quiet(st.noise);
       const q = st.nr;
       const d = st.t - q.t0;                                           // samples since the P arrival
       const hf = (amp, per) => amp * (Math.sin(d * 2 * Math.PI / per + q.ph) * 0.45 + Math.sin(d * 2 * Math.PI / (per * 0.53) + q.ph2) * 0.25 + (R() - 0.5) * 0.9);
@@ -2102,41 +2097,35 @@ function seismoFrame() {
       });
       return v;
     };
+    const OM = 2 * Math.PI / 70, ZETA = 0.55;                           // long-period mass on a soft spring, damped
+    const stepOnce = () => {
+      const v = live(), g = v * 0.1;                                    // ground displacement (px)
+      const acc = g - 2 * st.g1 + st.g2; st.g2 = st.g1; st.g1 = g;
+      st.zv += (-2 * ZETA * OM * st.zv - OM * OM * st.z - acc);         // mass relative to frame
+      st.z += st.zv; st.g = g;
+      st.tr.shift(); st.tr.push(st.z);
+      st.tick = (st.tick + 1) % 22;
+    };
     if (!st) {
-      st = { t: 0, nr: { t0: Math.round(rnd(30, 50)), ph: R() * 6, ph2: R() * 6, af: [] }, shift: 0, rows: [] };
-      for (let r = 0; r < ROWS; r++) st.rows.push({ n: 0, y: [] });
+      st = { t: 0, nr: { t0: Math.round(rnd(150, 200)), ph: R() * 6, ph2: R() * 6, af: [] }, noise: { n: 0 }, g: 0, g1: 0, g2: 0, z: 0, zv: 0, tr: new Array(NS).fill(0), tick: 0 };
       SEISMO.seq.set(cv, st);
-      st.rows.forEach(row => { for (let x = 0; x < w; x++) row.y.push(quiet(row)); });
-      // one older line keeps the tail of an earlier quake
-      const old = st.rows[(ACT + 2) % ROWS], at = Math.floor(rnd(w * 0.2, w * 0.6));
-      for (let x = at; x < w; x++) { const d = x - at; old.y[x] += 16 * Math.exp(-d / 30) * Math.sin(d * 1.4) * (0.7 + R() * 0.5); }
+      for (let i = 0; i < NS; i++) stepOnce();
     }
-    const steps = still ? 0 : 2;                                        // 2 px of paper per frame
-    for (let k = 0; k < steps; k++) {
-      st.rows.forEach((row, r) => { row.y.shift(); row.y.push(r === ACT ? live() : quiet(row)); });
-      st.shift = (st.shift + 1) % 20;
-    }
-    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    g.save(); g.beginPath(); g.arc(w / 2, h / 2, Math.min(w, h) / 2 - 1, 0, Math.PI * 2); g.clip();   // round view of the drum
-    g.fillStyle = '#fdfcf8'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(0,0,0,0.07)'; g.lineWidth = 1; g.beginPath();   // minute marks, moving with the paper
-    for (let x = w - st.shift; x > 0; x -= 20) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); }
+    if (!still) for (let i = 0; i < 2; i++) stepOnce();
+    const g = cv.getContext('2d'); g.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); g.clearRect(0, 0, 150, 150);
+    g.save(); g.beginPath(); g.arc(75, 75, 74, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#fdfcf8'; g.fillRect(0, 0, 150, 150);                                       // the paper
+    g.strokeStyle = 'rgba(0,0,0,.09)'; g.lineWidth = 0.7; g.beginPath();                       // time marks roll with the paper
+    for (let x = 128 - st.tick * (150 / NS) * 0.5 * 2; x > -20; x -= 14) { g.moveTo(x, 0); g.lineTo(x, 150); }
     g.stroke();
-    const top = h / 2 - ACT * GAP;
-    st.rows.forEach((row, r) => {
-      const base = top + r * GAP, col = COLORS[(r - ACT + COLORS.length * 10) % COLORS.length];   // the line being written is black
-      g.lineWidth = r === ACT ? 1.1 : 0.9; g.globalAlpha = r === ACT ? 1 : 0.85;
-      let cur = null;
-      for (let x = 1; x < row.y.length; x++) {
-        const off = Math.abs(row.y[x]) > GAP * 1.6, c = off ? '#d0021b' : col;
-        if (c !== cur) { if (cur) g.stroke(); g.strokeStyle = c; g.beginPath(); g.moveTo(x - 1, base + row.y[x - 1]); cur = c; }
-        g.lineTo(x, base + row.y[x]);
-      }
-      if (cur) g.stroke();
-    });
-    g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(0,0,0,.13)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, 75); g.lineTo(150, 75); g.stroke();   // centre line
+    const X0 = 128, SP = 150 / NS, Y = i => 75 + Math.max(-62, Math.min(62, st.tr[i] * 3.2));
+    g.strokeStyle = '#13233d'; g.lineWidth = 1.3; g.lineJoin = 'round'; g.beginPath();         // the trace the pen has written
+    for (let i = 0; i < NS; i++) { const x = X0 - (NS - 1 - i) * SP; i ? g.lineTo(x, Y(i)) : g.moveTo(x, Y(i)); }
+    g.stroke();
+    g.fillStyle = '#d0021b'; g.beginPath(); g.arc(X0, Y(NS - 1), 2.2, 0, 7); g.fill();       // pen tip
     g.restore();
-    g.strokeStyle = '#d9cfb0'; g.lineWidth = 2; g.beginPath(); g.arc(w / 2, h / 2, Math.min(w, h) / 2 - 1, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#d9cfb0'; g.lineWidth = 2; g.beginPath(); g.arc(75, 75, 74, 0, Math.PI * 2); g.stroke();
   });
   SEISMO.raf = still ? 0 : requestAnimationFrame(seismoFrame);
 }
