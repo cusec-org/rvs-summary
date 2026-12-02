@@ -1298,7 +1298,7 @@
   .l2-click { cursor: pointer; } .l2-click:hover { background: #f6f8fc; } .l2-t.l2-click:hover { outline: 2px solid var(--cusec-gold); background: #f0f2f5; }
   .l2-click:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
   .l2-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #e6e9ef; font-size: 12.5px; }
-  .l2-sub { font-family: 'DM Mono', monospace; font-size: 10.5px; color: var(--text3); font-weight: 400; margin-top: 1px; }
+  .l2-sub { font-family: inherit; font-size: 11.5px; color: var(--text3); font-weight: 400; margin-top: 1px; }
   .l2-cue { font-size: 11px; font-weight: 700; color: #2a5aa8; white-space: nowrap; }
   .l2-v.neg { color: var(--score-red); } .l2-v.pos { color: var(--score-green); } .l2-v.zero { color: #9aa2b0; font-weight: 500; }
   .l2-mhead { border-bottom: 0 !important; padding-bottom: 2px !important; }
@@ -1321,6 +1321,8 @@
   @media (max-width: 760px) { .l2-stats { grid-template-columns: 1fr 1fr; } .l2-prow { grid-template-columns: minmax(0, 1fr) 120px 48px; } .l2-cue { display: none; } .l2-row { grid-template-columns: minmax(0, 1fr) 56px; } }
   .l2-newpill { margin-left: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .4px; background: #fdf1d3; color: #7a4b00; padding: 2px 7px; border-radius: 999px; vertical-align: 1px; }
   .l2-banner { margin: 18px 20px 0; } .l2-link { color: #2a5aa8; font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .l2-host { margin-top: 8px; border-top: 2px solid #dfe3ea; }
+  .l2-sec-title { font-size: 15px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #13233d; }
 </style>
 </head>
 <body>
@@ -4255,29 +4257,17 @@ function l2RowBtn(id, label, sub, val, editing) {
 function p154L2HTML(a) {
   const ed = l2Editing(a), V = l2View(a), c = V.c, low = belowCutoff(V.SL2);
   if (!c.ok && isNaN(V.SL2)) {
-    return `<div class="l2-wrap"><div class="p2-notice">${c.why === 'region' ? 'This record needs a Seismicity region before the Level 2 score can be worked out.' : 'This record needs a Level 1 score before the Level 2 score can be worked out.'}</div></div>`;
+    return `<div class="l2-wrap"><div class="l2-sec-title">Level 2 Screening</div><div class="p2-notice">${c.why === 'region' ? 'This record needs a Seismicity region before the Level 2 score can be worked out.' : 'This record needs a Level 1 score before the Level 2 score can be worked out.'}</div></div>`;
   }
-  const eq = c.ok ? `<div class="l2-eq" aria-label="Level 2 score calculation">
-      <div class="l2-t"><i>S&prime;</i>${l2f(V.sp)}</div><span>+</span>
-      <div class="l2-t l2-click" tabindex="0" role="button" onclick="l2Open('vert')"><i>VL2</i>${l2f(V.VL2, true)}</div><span>+</span>
-      <div class="l2-t l2-click" tabindex="0" role="button" onclick="l2Open('plan')"><i>PL2</i>${l2f(V.PL2, true)}</div><span>+</span>
-      <div class="l2-t l2-click" tabindex="0" role="button" onclick="l2Open('mods')"><i>M</i>${l2f(V.M, true)}</div><span>=</span>
-      <div class="l2-t l2-f"><i>S<sub>L2</sub></i>${l2f(V.SL2)}</div></div>` : '';
   const warn = V.mismatch ? `<div class="p2-notice l2-warn">The Level 2 answers add up to <b>${l2f(c.SL2)}</b>, but the stored Level 2 score is <b>${l2f(V.SL2)}</b> (for example, a score uploaded from the engineer's workbook). The stored score is the one used for the cut-off. It is only recalculated when a Level 2 answer is changed.</div>` : '';
   const cmt = String(l2Get(a)('Level2Comments') ?? '').trim();
   const cmtBox = l2CanEdit(a, 'Level2Comments')
     ? `<div class="ed-row${_raw(editVal('Level2Comments')) !== _raw(EDIT.orig.Level2Comments) ? ' ed-changed' : ''}" data-f="Level2Comments"><textarea id="ed_Level2Comments" data-f="Level2Comments" class="ed-in ed-ta" rows="4" maxlength="4000" aria-label="Level 2 comments" oninput="editSet('Level2Comments', this.value)">${escHtml(_raw(editVal('Level2Comments')))}</textarea></div>`
     : (cmt ? `<div class="l2-cmt">${escHtml(cmt)}</div>` : `<div class="l2-cmt l2-none">No Level 2 comments recorded.</div>`);
   return `<div class="l2-wrap">
-    <div class="ov-stats l2-stats">
-      <div class="ov-card ov-stat"><div class="ov-stat-label">Final Level 1 Score</div><div class="ov-stat-val">${l2f(V.L1)}</div><div class="ov-stat-sub">S<sub>L1</sub></div></div>
-      <div class="ov-card ov-stat l2-gold"><div class="ov-stat-label">Final Level 2 Score</div><div class="ov-stat-val">${l2f(V.SL2)}</div><div class="ov-stat-sub">S<sub>L2</sub> &middot; used for the cut-off</div></div>
-      <div class="ov-card ov-stat"><div class="ov-stat-label">Cut-off (${(CONFIG.scoreCutoff ?? 2.0).toFixed(1)})</div><div class="ov-stat-val ${low ? 'l2-low' : 'l2-ok'}">${low ? 'Below' : 'Not low'}</div><div class="ov-stat-sub">S<sub>L2</sub> ${low ? '&lt;' : '&ge;'} ${(CONFIG.scoreCutoff ?? 2.0).toFixed(1)}</div></div>
-      <div class="ov-card ov-stat"><div class="ov-stat-label">Perform Level 2</div><div class="ov-stat-val">Yes</div><div class="ov-stat-sub">${low ? 'Detailed evaluation: low score' : 'Level 2 done'}</div></div>
-    </div>
+    <div class="l2-sec-title">Level 2 Screening</div>
     ${warn}
     <div class="ov-card p2-card l2-score"><div class="ov-card-title">Level 2 Score Details<span class="l2-hint">Select a row to see how it was calculated${ed ? ' and edit the answers' : ''}</span></div>
-      ${eq}
       <div class="p2-row p2-strong"><div class="p2-k">Adjusted Baseline Score (S&prime;)<div class="l2-sub">FinalSL1Score &minus; VL1 &minus; PL1</div></div><div class="p2-v">${l2f(V.sp)}</div></div>
       ${c.ok ? l2RowBtn('vert', 'Vertical Irregularity (VL2)', 'slope, weak / soft story, setback, short column, split level, other', V.VL2, ed) : ''}
       ${c.ok ? l2RowBtn('plan', 'Plan Irregularity (PL2)', 'torsion, non-parallel, reentrant corner, diaphragm opening, offset, other', V.PL2, ed) : ''}
@@ -4304,11 +4294,11 @@ function l2PopGroup(a, V, g, showTitle) {
     } else if (f === 'WeakSoftStory') ctl = `<span class="l2-ans${yes ? '' : ' l2-none'}">${escHtml(_raw(v) ? (L2_WSS_SHORT[_raw(v)] || choiceLabel(f, v)) : '-')}</span>`;
     else ctl = `<span class="cb-blank-wrap"><span class="ov-blank">${yes ? 'X' : ''}</span></span>`;
     const changed = ed && _raw(editVal(f)) !== _raw(EDIT.orig[f]);
-    return `<div class="l2-prow${changed ? ' l2-changed' : ''}"><div class="p2-k">${escHtml(l2Label(f))}<div class="l2-sub">${f} &rarr; ${ms.join(', ')}</div></div><div class="l2-pctl">${ctl}</div><div class="p2-v l2-v ${l2cls(mv)}">${mv === 0 ? '0.0' : l2f(mv, true)}</div></div>`;
+    return `<div class="l2-prow${changed ? ' l2-changed' : ''}"><div class="p2-k">${escHtml(l2Label(f))}</div><div class="l2-pctl">${ctl}</div><div class="p2-v l2-v ${l2cls(mv)}">${mv === 0 ? '0.0' : l2f(mv, true)}</div></div>`;
   }).join('');
   const totLabel = g.id === 'vert' ? 'Vertical total (VL2)' : g.id === 'plan' ? 'Plan total (PL2)' : g.id === 'pound' ? 'Pounding total' : 'Building type, redundancy &amp; retrofit total';
-  const how = g.cap ? `<div class="l2-how">Sum of modifiers <b>${l2f(gr.raw, true)}</b>; cap <b>${l2f(gr.cap, true)}</b> &rarr; ${gr.capped ? `<b>cap applied</b>, total ${l2f(gr.tot, true)}` : 'cap not reached'}.</div>` : '';
-  return `${showTitle ? `<div class="ov-card-title l2-gt">${g.title}</div>` : ''}<div class="l2-prow l2-phead"><div>Question</div><div>Answer</div><div style="text-align:right">Mod.</div></div>${rows}
+  const how = g.cap ? `<div class="l2-how">${gr.capped ? `Added up, these come to <b>${l2f(gr.raw, true)}</b>. The most this section is allowed to change the score is <b>${l2f(gr.cap, true)}</b>, so <b>${l2f(gr.tot, true)}</b> is used.` : `Added up, these come to <b>${l2f(gr.raw, true)}</b>. That is within the limit for this section (<b>${l2f(gr.cap, true)}</b>), so <b>${l2f(gr.tot, true)}</b> is used.`}</div>` : '';
+  return `${showTitle ? `<div class="ov-card-title l2-gt">${g.title}</div>` : ''}<div class="l2-prow l2-phead"><div>Question</div><div></div><div style="text-align:right">Mod.</div></div>${rows}
     <div class="l2-prow l2-ptot"><div class="p2-k">${totLabel}</div><div></div><div class="p2-v l2-v ${l2cls(gr.tot)}">${l2f(gr.tot, true)}</div></div>${how}`;
 }
 function l2RenderPop() {
@@ -4318,14 +4308,12 @@ function l2RenderPop() {
   const V = l2View(a); if (!V.c.ok) return;
   const id = L2_UI.open, g = id => L2_GROUPS.find(x => x.id === id);
   let body = '', note = '';
-  if (id === 'mods') { body = l2PopGroup(a, V, g('pound'), true) + l2PopGroup(a, V, g('other'), true); note = `M = pounding total (<b>${l2f(V.c.pound, true)}</b>) + building type, redundancy &amp; retrofit (<b>${l2f(V.c.other, true)}</b>) = <b>${l2f(V.c.M, true)}</b>`; }
+  if (id === 'mods') { body = l2PopGroup(a, V, g('pound'), true) + l2PopGroup(a, V, g('other'), true); note = `Other modifiers = pounding (<b>${l2f(V.c.pound, true)}</b>) + building type, redundancy &amp; retrofit (<b>${l2f(V.c.other, true)}</b>) = <b>${l2f(V.c.M, true)}</b>.`; }
   else { body = l2PopGroup(a, V, g(id), false);
-    note = id === 'vert' ? 'VL2 = max(W1&ndash;W5 + SS1 + SS2 + S1&ndash;S3 + P1 + P2 + SL1 + OI1 + OI2, VL2 cap). Only one weak / soft story answer can apply.'
-         : id === 'plan' ? 'PL2 = max(PI1 + &hellip; + PI6, PL2 cap).' : id === 'pound' ? 'Pounding total = max(PA + PT + PE, pounding cap). It feeds into M.' : 'Building-type statements, redundancy (R) and retrofit (RM) are added to M with no cap.'; }
+    note = id === 'vert' ? 'Only one weak / soft story answer can apply.' : id === 'pound' ? 'The pounding total is added into the other modifiers.' : id === 'other' ? 'These have no limit. They are added into the other modifiers.' : ''; }
   const html = `<div class="l2-popcard" role="dialog" aria-modal="true" aria-labelledby="l2-pt"><div class="l2-pophd"><div class="ov-card-title" id="l2-pt">${L2_TITLES[id]}</div><button type="button" class="l2-x" aria-label="Close" onclick="l2Close()">&times;</button></div>
     ${l2Editing(a) ? '<div class="l2-how l2-editnote">Changing an answer recalculates the Level 2 score.</div>' : ''}${body}
-    <div class="l2-how">${note}</div>
-    <div class="l2-how">Level 2 score = max(S&prime; <b>${l2f(V.c.sp)}</b> + VL2 <b>${l2f(V.c.VL2, true)}</b> + PL2 <b>${l2f(V.c.PL2, true)}</b> + M <b>${l2f(V.c.M, true)}</b>, S<sub>MIN</sub> ${l2f(V.c.smin)}) = <b>${l2f(V.c.SL2)}</b>${V.mismatch ? ' (the stored score differs, see above)' : ''}</div></div>`;
+    ${note ? `<div class="l2-how">${note}</div>` : ''}</div>`;
   if (!box) {
     box = document.createElement('div'); box.id = 'l2-pop'; box.className = 'l2-ov';
     box.addEventListener('mousedown', e => { if (e.target === box) l2Close(); });
@@ -4341,9 +4329,9 @@ function l2Close() { L2_UI.open = null; l2RenderPop(); }
 // Re-draw the tab (and the pop-up if it is open) after an answer changes
 function l2Refresh() {
   const a = currentRecord(); if (!a || !hasLevel2(a)) return;
-  const p = document.querySelector('#sheet-body .dtab-panel[data-panel="p154l2"]');
+  const bn = document.querySelector('#sheet-body .l2-banner'); if (bn) bn.outerHTML = l2BannerHTML(a);
+  const p = document.querySelector('#sheet-body .l2-host');
   if (p) { const top = (document.querySelector('#sheet-body .detail-panels') || {}).scrollTop; p.innerHTML = p154L2HTML(a); const d = document.querySelector('#sheet-body .detail-panels'); if (d && top) d.scrollTop = top; }
-  const bn = document.querySelector('#sheet-body .l2-banner'); if (bn) bn.outerHTML = l2BannerHTML(a, EDIT.on && EDIT.mode === 'combo');
   l2RenderPop();
 }
 
@@ -4389,18 +4377,12 @@ function l2SyncLow(a) {
 }
 function l2OnEdit(f) { if (!L2_ANSWER_FIELDS.has(f)) return; l2Recalc(); l2Refresh(); refreshHeaderScore(); }
 
-// The wizard's step list gets a "P-154 Level 2" step (right after P-154 Screening Details) only for a Level 2 record
-function l2SyncComboSteps(a) {
-  const i = COMBO_STEPS.findIndex(s => s[0] === 'p154l2'); if (i >= 0) COMBO_STEPS.splice(i, 1);
-  if (hasLevel2(a)) { const k = COMBO_STEPS.findIndex(s => s[0] === 'p154'); COMBO_STEPS.splice(k + 1, 0, ['p154l2', 'P-154 Level 2']); }
-}
-
-// Banner on the P-154 Screening Details tab: points to the Level 2 tab and says which score is the final one
-function l2BannerHTML(a, combo) {
+// Banner at the top of the P-154 tab: says a Level 2 screening was done and which score is final; the link jumps to the Level 2 section below
+function l2Jump() { const h = document.querySelector('#sheet-body .l2-host'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function l2BannerHTML(a) {
   if (!hasLevel2(a)) return '';
-  const V = l2View(a), go = combo ? "comboGo('p154l2')" : "switchDetailTab('p154l2')";
-  const s = isNaN(V.SL2) ? '' : ` The final score (<b>${l2f(V.SL2)}</b>) comes from Level 2.`;
-  return `<div class="p2-notice l2-banner" role="note">A <b>Level 2</b> screening was performed.${s} <a class="l2-link" href="#" onclick="${go}; return false;">See the P-154 Level 2 tab</a></div>`;
+  const V = l2View(a), s = isNaN(V.SL2) ? '' : ` The final score (<b>${l2f(V.SL2)}</b>) comes from Level 2.`;
+  return `<div class="p2-notice l2-banner" role="note">A <b>Level 2</b> screening was performed.${s} <a class="l2-link" href="#" onclick="l2Jump(); return false;">Jump to Level 2</a></div>`;
 }
 
 function EDIT_TABS(a) {
@@ -5015,7 +4997,7 @@ function comboGo(id) {
   document.querySelectorAll('#sheet-body .cb-step').forEach(b => { const k = COMBO_STEPS.findIndex(s => s[0] === b.dataset.tab), cur = COMBO_STEPS.findIndex(s => s[0] === id); b.classList.toggle('done', k < cur); });
   if (id === 'review') renderComboReview();   // (moving between steps keeps every unsaved change)
   if (id === 'p154') refreshYbcy();
-  if (id === 'p154l2') l2Refresh();
+  if (id === 'p154') l2Refresh();
   const idx = COMBO_STEPS.findIndex(s => s[0] === id), bar = document.getElementById('ed-bar');
   if (bar) {
     bar.querySelector('.cb-back').disabled = idx === 0;
@@ -5645,7 +5627,6 @@ function viewAllPhotos() {
 function closePhotosOverlay() { const ov = document.getElementById('pv-ov'); if (ov) ov.querySelector('.pv-close').click(); }
 function startComboEdit() {
   const a = currentRecord(); if (!a || !canEditRecords()) return;
-  l2SyncComboSteps(a);
   EDIT.on = true; EDIT.mode = 'combo'; EDIT.id = a.id; EDIT.draft = {}; EDIT.invalid = {}; EDIT.sessionLog = [];
   Object.keys(REPORT_PENDING).forEach(k => { delete REPORT_PENDING[k]; delete REPORT_NAMES[k]; }); SKETCH_PENDING = null;
   EDIT.orig = Object.assign({}, a.attrs || {}, { BuildingName: a.buildingName });
@@ -5682,7 +5663,7 @@ function toggleEditMode() {
   EDIT.on = true; EDIT.id = a.id; EDIT.draft = {}; EDIT.invalid = {};
   EDIT.orig = Object.assign({}, a.attrs || {}, { BuildingName: a.buildingName });
   const tab = (document.querySelector('#sheet-body .dtab.active') || {}).dataset?.tab || 'overview';
-  openDetail(a); switchDetailTab(['overview', 'p154', 'p154l2', 'nonstruct'].includes(tab) ? tab : 'overview');
+  openDetail(a); switchDetailTab(tab === 'p154l2' ? 'p154' : ['overview', 'p154', 'nonstruct'].includes(tab) ? tab : 'overview');
   updateEditButton();
 }
 function cancelEdit(skipConfirm, then) {
@@ -6698,7 +6679,6 @@ function buildDetailHTML(a) {
       ${combo ? COMBO_STEPS.map(([id, label], k) => `<button class="dtab cb-step${k === 0 ? ' active' : ''}" role="tab" aria-selected="${k === 0}" data-tab="${id}" onclick="comboGo('${id}')"><span class="cb-num">${k + 1}</span>${label}</button>`).join('')
       : `${tabBtn('overview', 'Facility Overview', true)}
       ${tabBtn('p154', 'P-154 Screening Details', false)}
-      ${hasLevel2(a) ? tabBtn('p154l2', 'P-154 Level 2', false).replace('</button>', '<span class="l2-newpill">NEW</span></button>') : ''}
       ${tabBtn('nonstruct', 'Nonstructural Review', false)}
       ${editing ? '' : tabBtn('calc', 'Calculations', false)}
       ${editing ? '' : tabBtn('photos', 'Photos', false)}
@@ -6708,8 +6688,7 @@ function buildDetailHTML(a) {
 
     <div class="detail-panels">
       <div class="dtab-panel" data-panel="overview" role="tabpanel">${combo ? comboHint + overviewEditHTML : editing ? editTabHTML(a, 'overview') : overviewHTML}</div>
-      <div class="dtab-panel" data-panel="p154" role="tabpanel" hidden>${l2BannerHTML(a, combo)}${combo ? comboHint + comboP154HTML(a) : editing ? editTabHTML(a, 'p154') : p154HTML}</div>
-      ${hasLevel2(a) ? `<div class="dtab-panel" data-panel="p154l2" role="tabpanel" hidden>${combo ? comboHint : ''}${p154L2HTML(a)}</div>` : ''}
+      <div class="dtab-panel" data-panel="p154" role="tabpanel" hidden>${l2BannerHTML(a)}${combo ? comboHint + comboP154HTML(a) : editing ? editTabHTML(a, 'p154') : p154HTML}${hasLevel2(a) ? `<div class="l2-host">${p154L2HTML(a)}</div>` : ''}</div>
       <div class="dtab-panel" data-panel="nonstruct" role="tabpanel" hidden>${combo ? comboHint + nonstructHTML : editing ? editTabHTML(a, 'nonstruct') : nonstructHTML}</div>
       <div class="dtab-panel" data-panel="reports" role="tabpanel" hidden>${combo ? comboHint : ''}<div class="rp-wrap"><div class="ov-card p2-card"><div class="ov-card-title">Reports &amp; Attachments</div><div id="reports-area"><div class="attachment-tile loading" style="height:60px"></div></div></div></div></div>
       <div class="dtab-panel" data-panel="notes" role="tabpanel" hidden>${combo ? comboHint : ''}${notesTabHTML(a)}</div>
