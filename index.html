@@ -2111,7 +2111,7 @@ function seismoFrame() {
       SEISMO.seq.set(cv, st);
       for (let i = 0; i < NS; i++) stepOnce();
     }
-    if (!still) for (let i = 0; i < 2; i++) stepOnce();
+    if (!still) stepOnce();                                             // one step a frame: slow and steady, like real paper
     const g = cv.getContext('2d'); g.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); g.clearRect(0, 0, 150, 150);
     g.save(); g.beginPath(); g.arc(75, 75, 74, 0, Math.PI * 2); g.clip();
     g.fillStyle = '#fdfcf8'; g.fillRect(0, 0, 150, 150);                                       // the paper
