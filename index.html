@@ -1171,7 +1171,7 @@
   .lb-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
   .lb-tag { position: absolute; font-size: 14px; padding: 7px 10px; border-radius: 0 0 4px 4px; pointer-events: none; }
   .lb-tag[hidden] { display: none; }
-  #lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; user-select: none; -webkit-user-drag: none;
+  #lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; user-select: none; -webkit-user-drag: none; user-drag: none;
                   touch-action: none; transform-origin: center center; will-change: transform; transition: transform 0.12s ease-out; cursor: zoom-in; }
   #lightbox img.lb-zoomed { cursor: grab; }
   #lightbox img.lb-panning { cursor: grabbing; transition: none; }
@@ -1457,7 +1457,7 @@
 
 <!-- LIGHTBOX -->
 <div id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo viewer" tabindex="-1">
-  <div class="lb-stage"><img id="lightbox-img" src="" alt=""><div id="lb-tag" class="attachment-tag lb-tag" hidden></div></div>
+  <div class="lb-stage"><img id="lightbox-img" src="" alt="" draggable="false"><div id="lb-tag" class="attachment-tag lb-tag" hidden></div></div>
   <div class="lb-bar">
     <div id="lightbox-caption" class="lb-caption"></div>
     <div id="lightbox-count" class="lb-count" aria-live="polite"></div>
@@ -7126,6 +7126,10 @@ function lbZoomBy(f) { lbZoomTo(LB_Z.s * f); }
   const pan = on => { img.classList.toggle('lb-panning', on); stage.classList.toggle('lb-panning', on); };
   lb.addEventListener('wheel', e => { if (lb.hidden) return; e.preventDefault(); lbZoomTo(LB_Z.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); }, { passive: false });
   img.addEventListener('dblclick', e => { e.preventDefault(); if (LB_Z.s > 1) lbZoomReset(); else lbZoomTo(2.5, e.clientX, e.clientY); });
+  // The browser's own "drag this image" (red no-entry cursor) would swallow the drag, so switch it off everywhere in the viewer
+  lb.addEventListener('dragstart', e => e.preventDefault());
+  lb.addEventListener('selectstart', e => e.preventDefault());
+  stage.addEventListener('mousedown', e => { if (e.button === 0) e.preventDefault(); });
   // Drag anywhere on the photo area (not just on the picture itself) to move a zoomed photo; mouse or touch
   stage.addEventListener('pointerdown', e => {
     if (e.button !== undefined && e.button > 0) return;
