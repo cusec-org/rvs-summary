@@ -3215,18 +3215,11 @@ const MULTI_FILTERS = {
             },
             match: (a, active) => { const t = MULTI_FILTERS.other.tags(a); return [...active].every(k => t.includes(k)); },
             name: k => ({ le2: 'Score Below Cutoff', urm: 'URM', shelter: 'Shelter' })[k] || k },
-  // Client: clients (the ClientId on the building) and partners (the State / County program's own buildings,
-  // which have no ClientId, listed by county) in one list, so either can be sorted out whatever state or county
+  // Client: only the clients that exist (the ClientId on the building); State / County buildings have none and are not listed
   client: { btn: 'client-filter-btn', dd: 'client-dropdown', label: 'Client', active: new Set(),
-            get: a => {
-              const c = String((a.attrs || {}).ClientId ?? '').trim(); if (c) return 'c:' + c;
-              const co = String(a.county || '').trim(), st = String(a.state || '').trim();
-              return co ? `p:${co}|${st}` : st ? `p:|${st}` : NO_VALUE;
-            },
-            group: k => k.startsWith('c:') ? 'Clients' : 'Partners',
-            name: k => { if (k.startsWith('c:')) return choiceLabel('ClientId', k.slice(2)) || k.slice(2);
-              const [co, st] = k.slice(2).split('|'); const sl = st ? choiceLabel(FIELDS.state, st) : '';
-              return co ? (sl ? `${choiceLabel(FIELDS.county, co)}, ${sl}` : choiceLabel(FIELDS.county, co)) : sl; } },
+            get: a => String((a.attrs || {}).ClientId ?? '').trim() || NO_VALUE,
+            hideNone: true,
+            name: k => choiceLabel('ClientId', k) || k },
 };
 // Does a record pass one filter's current picks (most: any pick matches; Other: has every pick)
 const filterMatch = (f, a) => f.active.size === 0 || (f.match ? f.match(a, f.active) : f.active.has(f.get(a)));
@@ -3276,7 +3269,7 @@ function buildMultiDropdown(key) {
   f.active.forEach(k => { if (!counts.has(k)) counts.set(k, 0); });
   (f.options || []).forEach(k => { if (!counts.has(k)) counts.set(k, 0); });
   if (key === 'phase') [...counts.keys()].forEach(k => { if (/^field/.test(_norm(k))) counts.delete(k); });   // Field isn't offered as a phase
-  if (f.group) counts.delete(NO_VALUE);                              // grouped lists (Client) leave out records that fit no group
+  if (f.hideNone) counts.delete(NO_VALUE);                           // Client: no "No client" entry
   const keys = f.options ? f.options.slice() : [...counts.keys()].sort((x, y) => x === NO_VALUE ? 1 : y === NO_VALUE ? -1 : f.group && f.group(x) !== f.group(y) ? (f.group(x) === 'Clients' ? -1 : 1) : f.name(x).localeCompare(f.name(y)));
   if (!keys.length) { dd.innerHTML = '<div class="fdd-empty">No records loaded yet</div>'; return; }
   dd.innerHTML = (f.active.size ? `<div class="fdd-item fdd-clear" data-clear-all="1"><span>Clear ${escHtml(f.label)} filter</span></div>` : '') +
