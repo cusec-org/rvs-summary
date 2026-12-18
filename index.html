@@ -1396,6 +1396,10 @@
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
         Other
       </button>
+      <button class="filter-btn" id="client-filter-btn" onclick="toggleMultiDropdown(event,'client')" aria-expanded="false" aria-controls="client-dropdown" title="Filter by client">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Client
+      </button>
       <div id="active-filters" class="active-filters" role="region" aria-label="Active filters"></div>
       <div id="phase-switch" class="phase-switch" role="group" aria-label="Edit phase" hidden></div>
     </div>
@@ -1405,6 +1409,7 @@
       <div id="state-dropdown" class="multi-dropdown" role="listbox" aria-multiselectable="true" aria-label="Filter by state"></div>
       <div id="county-dropdown" class="multi-dropdown" role="listbox" aria-multiselectable="true" aria-label="Filter by county"></div>
       <div id="other-dropdown" class="multi-dropdown" role="listbox" aria-multiselectable="true" aria-label="Other filters"></div>
+      <div id="client-dropdown" class="multi-dropdown" role="listbox" aria-multiselectable="true" aria-label="Filter by client"></div>
     </div>
     <div id="loading-bar" aria-hidden="true"></div>
   </header>
@@ -3206,6 +3211,11 @@ const MULTI_FILTERS = {
             },
             match: (a, active) => { const t = MULTI_FILTERS.other.tags(a); return [...active].every(k => t.includes(k)); },
             name: k => ({ le2: 'Score Below Cutoff', urm: 'URM', shelter: 'Shelter' })[k] || k },
+  // Client: the ClientId on the building, so a client can be sorted out whatever state or county it is in
+  // (blank = the State / County program's own buildings)
+  client: { btn: 'client-filter-btn', dd: 'client-dropdown', label: 'Client', active: new Set(),
+            get: a => String((a.attrs || {}).ClientId ?? '').trim() || NO_VALUE,
+            name: k => k === NO_VALUE ? 'No Client (State / County)' : (choiceLabel('ClientId', k) || k) },
 };
 // Does a record pass one filter's current picks (most: any pick matches; Other: has every pick)
 const filterMatch = (f, a) => f.active.size === 0 || (f.match ? f.match(a, f.active) : f.active.has(f.get(a)));
