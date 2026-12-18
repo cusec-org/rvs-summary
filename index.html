@@ -827,6 +827,8 @@
   .seismo-hide { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 2px 8px rgba(11,46,107,.25); font: 700 16px/1 'DM Sans', sans-serif; color: #4a5363; cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .seismo-hide:hover { color: #0B2E6B; }
   .seismo { position: relative; }
+  .fdd-group { padding: 7px 14px 4px; font: 700 10.5px 'DM Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #6b7a93; background: #f3f5f9; border-top: 1px solid #e3e8f0; }
+  .fdd-group:first-child { border-top: 0; }
   .sd-burst { position: absolute; left: 50%; top: 60px; width: 56px; height: 56px; margin: -28px 0 0 -28px; pointer-events: none; z-index: 2; }
   /* "Data fetched": solid checks (no fade) with a white edge so they stand out over the dimmed panel */
   .sd-burst .sp-mini { animation-name: sdMini; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
@@ -1083,6 +1085,8 @@
   .sheet-header-text { min-width: 0; flex: 1; }
   .sheet-score { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .sheet-score-label { font-size: 12px; color: var(--text3); font-weight: 700; letter-spacing: 0.3px; }
+  .sheet-score-level { font: 700 12px 'DM Sans', sans-serif; color: var(--text2); margin-top: -1px; }
+  .sheet-score-level[hidden] { display: none; }
   a.addr-link { color: var(--cusec-blue); text-decoration: underline; text-underline-offset: 2px; display: inline; }
   a.addr-link:hover { text-decoration-thickness: 2px; }
   a.sheet-addr.addr-link { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
@@ -3211,11 +3215,18 @@ const MULTI_FILTERS = {
             },
             match: (a, active) => { const t = MULTI_FILTERS.other.tags(a); return [...active].every(k => t.includes(k)); },
             name: k => ({ le2: 'Score Below Cutoff', urm: 'URM', shelter: 'Shelter' })[k] || k },
-  // Client: the ClientId on the building, so a client can be sorted out whatever state or county it is in
-  // (blank = the State / County program's own buildings)
+  // Client: clients (the ClientId on the building) and partners (the State / County program's own buildings,
+  // which have no ClientId, listed by county) in one list, so either can be sorted out whatever state or county
   client: { btn: 'client-filter-btn', dd: 'client-dropdown', label: 'Client', active: new Set(),
-            get: a => String((a.attrs || {}).ClientId ?? '').trim() || NO_VALUE,
-            name: k => k === NO_VALUE ? 'No Client (State / County)' : (choiceLabel('ClientId', k) || k) },
+            get: a => {
+              const c = String((a.attrs || {}).ClientId ?? '').trim(); if (c) return 'c:' + c;
+              const co = String(a.county || '').trim(), st = String(a.state || '').trim();
+              return co ? `p:${co}|${st}` : st ? `p:|${st}` : NO_VALUE;
+            },
+            group: k => k.startsWith('c:') ? 'Clients' : 'Partners',
+            name: k => { if (k.startsWith('c:')) return choiceLabel('ClientId', k.slice(2)) || k.slice(2);
+              const [co, st] = k.slice(2).split('|'); const sl = st ? choiceLabel(FIELDS.state, st) : '';
+              return co ? (sl ? `${choiceLabel(FIELDS.county, co)}, ${sl}` : choiceLabel(FIELDS.county, co)) : sl; } },
 };
 // Does a record pass one filter's current picks (most: any pick matches; Other: has every pick)
 const filterMatch = (f, a) => f.active.size === 0 || (f.match ? f.match(a, f.active) : f.active.has(f.get(a)));
@@ -3265,10 +3276,11 @@ function buildMultiDropdown(key) {
   f.active.forEach(k => { if (!counts.has(k)) counts.set(k, 0); });
   (f.options || []).forEach(k => { if (!counts.has(k)) counts.set(k, 0); });
   if (key === 'phase') [...counts.keys()].forEach(k => { if (/^field/.test(_norm(k))) counts.delete(k); });   // Field isn't offered as a phase
-  const keys = f.options ? f.options.slice() : [...counts.keys()].sort((x, y) => x === NO_VALUE ? 1 : y === NO_VALUE ? -1 : f.name(x).localeCompare(f.name(y)));
+  if (f.group) counts.delete(NO_VALUE);                              // grouped lists (Client) leave out records that fit no group
+  const keys = f.options ? f.options.slice() : [...counts.keys()].sort((x, y) => x === NO_VALUE ? 1 : y === NO_VALUE ? -1 : f.group && f.group(x) !== f.group(y) ? (f.group(x) === 'Clients' ? -1 : 1) : f.name(x).localeCompare(f.name(y)));
   if (!keys.length) { dd.innerHTML = '<div class="fdd-empty">No records loaded yet</div>'; return; }
   dd.innerHTML = (f.active.size ? `<div class="fdd-item fdd-clear" data-clear-all="1"><span>Clear ${escHtml(f.label)} filter</span></div>` : '') +
-    keys.map(k => `<div class="fdd-item${f.active.has(k) ? ' selected' : ''}" data-val="${escHtml(k)}" role="option" aria-selected="${f.active.has(k)}">
+    keys.map((k, i) => (f.group && (!i || f.group(k) !== f.group(keys[i - 1])) ? `<div class="fdd-group">${escHtml(f.group(k))}</div>` : '') + `<div class="fdd-item${f.active.has(k) ? ' selected' : ''}" data-val="${escHtml(k)}" role="option" aria-selected="${f.active.has(k)}">
       <div class="fdd-check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3.5" style="${f.active.has(k) ? '' : 'display:none'}"><polyline points="20 6 9 17 4 12"/></svg></div>
       <span>${escHtml(f.name(k))}</span><span class="fdd-count">${counts.get(k).toLocaleString()}</span>
     </div>`).join('');
@@ -4193,7 +4205,7 @@ const L2_MOD_FIELDS = L2_GROUPS.flatMap(g => g.items.flatMap(i => i[1]));
 const L2_TOTAL_FIELDS = ['VL2', 'PL2', 'M', 'Level2Score'];
 const L2_TITLES = { vert: 'Vertical Irregularity (VL2)', plan: 'Plan Irregularity (PL2)', pound: 'Pounding', other: 'Building Type, Redundancy & Retrofit', mods: 'Modifiers (M)' };
 const L2_UI = { open: null };
-const L2_WSS_SHORT = { no_selection: 'No selection', w1_cripple_wall: 'W1 cripple wall', w1_house_over_garage: 'W1 house over garage', w1a_open_front: 'W1A open front', non_w1_severe: 'Non-W1, severe', non_w1_moderate: 'Non-W1, moderate' };
+const L2_WSS_SHORT = { no_selection: 'None Selected', w1_cripple_wall: 'W1 cripple wall', w1_house_over_garage: 'W1 house over garage', w1a_open_front: 'W1A open front', non_w1_severe: 'Non-W1, severe', non_w1_moderate: 'Non-W1, moderate' };
 
 function hasLevel2(a) { return !!a && a.surveyType !== 'Nonstructural Screening' && String(((a.attrs || {}).PerformLevel2) ?? '').trim().toLowerCase() === 'yes'; }
 const l2r3 = x => Math.round(x * 1000) / 1000;
@@ -4292,9 +4304,9 @@ function l2PopGroup(a, V, g, showTitle) {
       const ch = editChoices(f, f === 'WeakSoftStory' ? 'select' : 'yesno');
       ctl = ch ? `<select class="ed-in l2-sel${_raw(editVal(f)) !== _raw(EDIT.orig[f]) ? ' ed-changed' : ''}" aria-label="${escHtml(l2Label(f))}" onchange="editSet('${f}', this.value)">
           <option value="">- None Selected -</option>${Object.entries(ch).map(([k, l]) => `<option value="${escHtml(k)}" ${k === _raw(v) ? 'selected' : ''}>${escHtml(f === 'WeakSoftStory' ? (L2_WSS_SHORT[k] || l) : l)}</option>`).join('')}</select>`
-        : `<span class="l2-ans l2-none">${escHtml(_raw(v) || '-')}</span>`;
-    } else if (f === 'WeakSoftStory') ctl = `<span class="l2-ans${yes ? '' : ' l2-none'}">${escHtml(_raw(v) ? (L2_WSS_SHORT[_raw(v)] || choiceLabel(f, v)) : '-')}</span>`;
-    else ctl = `<span class="cb-blank-wrap"><span class="ov-blank">${yes ? 'X' : ''}</span></span>`;
+        : `<span class="l2-ans l2-none">${escHtml(_raw(v) || 'None Selected')}</span>`;
+    } else if (f === 'WeakSoftStory') ctl = `<span class="l2-ans${yes ? '' : ' l2-none'}">${escHtml(_raw(v) ? (L2_WSS_SHORT[_raw(v)] || choiceLabel(f, v)) : 'None Selected')}</span>`;
+    else ctl = _raw(v) === '' ? `<span class="l2-ans l2-none">None Selected</span>` : `<span class="cb-blank-wrap"><span class="ov-blank">${yes ? 'X' : ''}</span></span>`;   // unanswered says so; No stays a blank line
     const changed = ed && _raw(editVal(f)) !== _raw(EDIT.orig[f]);
     return `<div class="l2-prow${changed ? ' l2-changed' : ''}"><div class="p2-k">${escHtml(l2Label(f))}</div><div class="l2-pctl">${ctl}</div><div class="p2-v l2-v ${l2cls(mv)}">${mv === 0 ? '0.0' : l2f(mv, true)}</div></div>`;
   }).join('');
@@ -5017,7 +5029,7 @@ function renderComboReview() {
   EDIT.missing = miss;
   const unnamed = Object.keys(REPORT_PENDING).filter(k => REPORT_PENDING[k] && !(REPORT_NAMES[k] || '').trim()).length;
   const nameHtml = unnamed ? `<div class="cb-miss"><b>Still needed before saving:</b> a file name for ${unnamed} new attachment${unnamed > 1 ? 's' : ''} (step 4, Reports/Attachments).</div>` : '';
-  const ppHtml = prePostBothYes() ? `<div class="cb-miss"><b>Still needed before saving:</b> Pre-Code and Post-Benchmark can't both be Yes - set one of them to No (step 2, P-154 Screening Details).</div>` : '';
+  const ppHtml = prePostBothYes() ? `<div class="cb-miss"><b>Still needed before saving:</b> Pre-Code and Post-Benchmark can't both be Yes - set one of them to No (step 2, the P-154 step).</div>` : '';
   const missHtml = ppHtml + nameHtml + (miss.length ? `<div class="cb-miss"><b>Still needed before saving:</b> ${miss.map(f => escHtml(editLabel(f))).join(', ')}.
       <span>These became required because of an answer you changed (for example, a generator now marked Yes needs "Generator anchored").</span></div>` : '');
   el.innerHTML = missHtml + `<div class="cb-rv-two">` + (ch.length
@@ -5309,6 +5321,13 @@ function p154ScorePane(a) {
     `<div class="p2-row p2-final"><div class="p2-k">Final Level 1 Score (S<sub>MIN</sub> = ${c.T.smin.toFixed(1)})</div><div class="p2-v">${c.final.toFixed(1)}</div></div>`,
   ].join('');
 }
+// Which P-154 level the record is at: Level 2 once a Level 2 screening is done (live while editing), else Level 1
+function p154Level(a) {
+  if (!a || a.surveyType === 'Nonstructural Screening') return 0;
+  const pl2 = (EDIT.on && String(EDIT.id) === String(a.id)) ? (editCurrent('PerformLevel2') ?? (a.attrs || {}).PerformLevel2) : (a.attrs || {}).PerformLevel2;
+  return String(pl2 ?? '').trim().toLowerCase() === 'yes' ? 2 : 1;
+}
+const p154TabLabel = a => { const l = p154Level(a); return l ? `P-154 Level ${l}` : 'P-154 Screening Details'; };
 function refreshScorePane() { const el = document.getElementById('cb-score'); const a = currentRecord(); if (el && a) el.innerHTML = p154ScorePane(a); refreshHeaderScore(); }
 // Header "Final RVS Score" follows the live P-154 score while editing, once a
 // modifier changes (same fields and rule as the score update on Save)
@@ -5324,6 +5343,8 @@ function refreshHeaderScore() {
   const a = currentRecord(); const pill = document.querySelector('#sheet-body .sheet-score-pill'); if (!a || !pill) return;
   const live = liveHeaderScore(a), info = scoreLabel(live ?? (cutoffScore(a) ?? a.level1Score), a.surveyType);
   pill.textContent = info.short; if (pill.parentNode) pill.parentNode.title = info.desc;
+  const lv = document.getElementById('sheet-score-level'); if (lv) { const n = p154Level(a); lv.textContent = n ? `Level ${n}` : ''; lv.hidden = !n; }
+  const tb = document.querySelector('#sheet-body .dtab[data-tab="p154"]'); if (tb && tb.lastChild) tb.lastChild.textContent = p154TabLabel(a);
 }
 
 // ── Reports / Attachments tab ──
@@ -6163,8 +6184,8 @@ function buildDetailHTML(a) {
   const kvRows = rows => rows.map(([k, v, extra, f]) => `<div class="ov-row${f && EDIT.inline ? ' ie-row' : ''}"${f ? ` data-ie="${escHtml(f)}"` : ''}><div class="ov-k">${escHtml(k)}</div><div class="ov-v">${escHtml(String(dash(v)))}${extra || ''}${f && EDIT.inline ? `<button class="ie-btn" onclick="inlineEdit('${escHtml(f)}', this)" aria-label="Edit ${escHtml(k)}" title="Edit ${escHtml(k)}">${IE_PENCIL}</button>` : ''}</div></div>`).join('');
   const sqft = attrs.TotalFloorArea !== undefined && attrs.TotalFloorArea !== null && isFinite(Number(attrs.TotalFloorArea)) ? Number(attrs.TotalFloorArea).toLocaleString() : fieldValue('TotalFloorArea');
   const screenDate = fmtShort(a.dateRaw);
-  // Screening Type: Nonstructural Only / P-154 Level 1
-  const screeningTypeStr = a.surveyType === 'Nonstructural Screening' ? 'Nonstructural Only' : 'P-154 Level 1';
+  // Screening Type: Nonstructural Only / P-154 Level 1 / P-154 Level 2
+  const screeningTypeStr = a.surveyType === 'Nonstructural Screening' ? 'Nonstructural Only' : `P-154 Level ${p154Level(a)}`;
   // Source + contact fields. The v3 field names aren't confirmed yet, so the
   // first attribute whose name matches is used (e.g. SoilTypeSource).
   const findAttr = (...patterns) => { for (const re of patterns) { const k = Object.keys(attrs).find(n => re.test(n)); if (k) return fieldValue(k); } return ''; };
@@ -6315,7 +6336,7 @@ function buildDetailHTML(a) {
   const ybTxt = yearEst(attrs.YearBuilt, attrs.YearBuiltEstimated) || 'Unknown';   // shown with the code year: "1966 / 2006 IBC"
   const codeEra = [isYes(attrs.PreCodeQ) ? 'Pre-Code' : '', isYes(attrs.PostBenchmarkQ) ? 'Post-Benchmark' : ''].filter(Boolean).join(', ');
   const boxes = `<div class="ov-stats p2-stats">
-      ${statCard('Type of Screening', isNS ? 'Nonstructural Only' : 'P-154 L1', isNS ? '' : 'Rapid Visual Screening', '', 'SurveyType')}
+      ${statCard('Type of Screening', isNS ? 'Nonstructural Only' : `P-154 L${p154Level(a)}`, isNS ? '' : 'Rapid Visual Screening', '', 'SurveyType')}
       ${statCard('FEMA Building Type', femaLbl, constructionType, '', 'FEMABuildingType')}
       ${statCard('Year Built', ybTxt, codeEra, '', 'YearBuilt')}
       <div class="ov-card ov-stat"><div class="ov-stat-label">Detailed Eval. Required?</div>
@@ -6674,13 +6695,14 @@ function buildDetailHTML(a) {
       <div class="sheet-score" title="${escHtml(scInfo.desc)}">
         <div class="sheet-score-label">Final RVS Score</div>
         <div class="sheet-score-pill">${scInfo.short}</div>
+        <div class="sheet-score-level" id="sheet-score-level"${p154Level(a) ? '' : ' hidden'}>${p154Level(a) ? `Level ${p154Level(a)}` : ''}</div>
       </div>
     </div>
 
     <div class="detail-tabs${combo ? ' cb-steps' : ''}" role="tablist" aria-label="Record details">
-      ${combo ? COMBO_STEPS.map(([id, label], k) => `<button class="dtab cb-step${k === 0 ? ' active' : ''}" role="tab" aria-selected="${k === 0}" data-tab="${id}" onclick="comboGo('${id}')"><span class="cb-num">${k + 1}</span>${label}</button>`).join('')
+      ${combo ? COMBO_STEPS.map(([id, label], k) => `<button class="dtab cb-step${k === 0 ? ' active' : ''}" role="tab" aria-selected="${k === 0}" data-tab="${id}" onclick="comboGo('${id}')"><span class="cb-num">${k + 1}</span>${id === 'p154' ? p154TabLabel(a) : label}</button>`).join('')
       : `${tabBtn('overview', 'Facility Overview', true)}
-      ${tabBtn('p154', 'P-154 Screening Details', false)}
+      ${tabBtn('p154', p154TabLabel(a), false)}
       ${tabBtn('nonstruct', 'Nonstructural Review', false)}
       ${editing ? '' : tabBtn('calc', 'Calculations', false)}
       ${editing ? '' : tabBtn('photos', 'Photos', false)}
